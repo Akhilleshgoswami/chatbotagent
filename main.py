@@ -48,9 +48,19 @@ class ChatRequest(BaseModel):
     thread_id: str | None = None
 
 
+class SourceInfo(BaseModel):
+    """What the agent used for this turn — shown as badges in the UI."""
+
+    llm: bool = True
+    rag: bool = False
+    tools: list[str] = Field(default_factory=list)
+    rag_titles: list[str] = Field(default_factory=list)
+
+
 class ChatResponse(BaseModel):
     thread_id: str
     response: str
+    sources: SourceInfo = Field(default_factory=SourceInfo)
 
 
 class ThreadSummary(BaseModel):
@@ -96,6 +106,33 @@ def _preview_from_messages(messages: list) -> str | None:
     return None
 
 
+class IngestRequest(BaseModel):
+    """Trigger the graph ingest_node (RAG write path)."""
+
+    # Pass a real path, or "__default_knowledge__" for bundled rag_knowledge.txt
+    file_path: str = Field(default="__default_knowledge__")
+    title: str | None = None
+    thread_id: str | None = None
+
+
+class IngestResponse(BaseModel):
+    thread_id: str
+    response: str
+    ingest_ids: list[str] = Field(default_factory=list)
+
+
+def _sources_from_result(result: dict) -> SourceInfo:
+    tools = [t for t in (result.get("used_tools") or []) if t]
+    # knowledge_search is RAG; keep it in tools list too for transparency
+    used_rag = bool(result.get("used_rag")) or ("knowledge_search" in tools)
+    return SourceInfo(
+        llm=True,
+        rag=used_rag,
+        tools=tools,
+        rag_titles=list(result.get("rag_titles") or []),
+    )
+
+
 @app.post("/agent/chat", response_model=ChatResponse)
 def chat(body: ChatRequest) -> ChatResponse:
     thread_id = body.thread_id or str(uuid.uuid4())
@@ -103,15 +140,65 @@ def chat(body: ChatRequest) -> ChatResponse:
 
     try:
         result = app.state.agent_graph.invoke(
-            {"messages": [HumanMessage(content=body.message)]},
+            {
+                "messages": [HumanMessage(content=body.message)],
+                "used_rag": False,
+                "used_tools": [],
+                "rag_titles": [],
+            },
             config=config,
         )
         content = result["messages"][-1].content
         if not isinstance(content, str):
             content = str(content)
-        return ChatResponse(thread_id=thread_id, response=content)
+        return ChatResponse(
+            thread_id=thread_id,
+            response=content,
+            sources=_sources_from_result(result),
+        )
     except Exception as exc:
-        return ChatResponse(thread_id=thread_id, response=f"Error: {exc}")
+        return ChatResponse(
+            thread_id=thread_id,
+            response=f"Error: {exc}",
+            sources=SourceInfo(llm=False),
+        )
+
+
+@app.post("/agent/ingest", response_model=IngestResponse)
+def ingest(body: IngestRequest) -> IngestResponse:
+    """
+    Run START → ingest_node → END.
+
+    Example body: {"file_path": "__default_knowledge__", "title": "RAG Knowledge"}
+    """
+    thread_id = body.thread_id or str(uuid.uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+
+    try:
+        result = app.state.agent_graph.invoke(
+            {
+                "messages": [
+                    HumanMessage(content=f"Ingest file: {body.file_path}")
+                ],
+                "file_path": body.file_path,
+                "title": body.title,
+            },
+            config=config,
+        )
+        content = result["messages"][-1].content
+        if not isinstance(content, str):
+            content = str(content)
+        return IngestResponse(
+            thread_id=thread_id,
+            response=content,
+            ingest_ids=list(result.get("ingest_ids") or []),
+        )
+    except Exception as exc:
+        return IngestResponse(
+            thread_id=thread_id,
+            response=f"Error: {exc}",
+            ingest_ids=[],
+        )
 
 
 @app.get("/agent/threads", response_model=list[ThreadSummary])

@@ -1,18 +1,19 @@
-"""Tools for querying the Pinecone knowledge base."""
+"""Tool for querying the Pinecone knowledge base (RAG READ path)."""
 
 from __future__ import annotations
 
 from langchain_core.tools import tool
 
-from services.db import similarity_search
+from rag.services.vectorstore import similarity_search
 from services.trace import trace_rag
 
 
 @tool
 def knowledge_search(query: str, k: int = 4) -> str:
     """
-    Search the internal knowledge base for relevant document chunks.
-    Use this when the user asks about ingested files, PDFs, or company/docs knowledge.
+    Search the internal RAG knowledge base for relevant document chunks.
+    Use for questions about AgentOps, ingested docs, or knowledge-base topics.
+    Do NOT use for greetings or small talk.
     """
     docs = similarity_search(query, k=k)
     titles = [str(d.metadata.get("title") or "untitled") for d in docs]

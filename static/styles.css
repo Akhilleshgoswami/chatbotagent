@@ -96,6 +96,59 @@ body {
   color: var(--ink-muted);
 }
 
+.ghost.full {
+  width: 100%;
+  justify-content: center;
+}
+
+.sidebar-status {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.badge.llm {
+  border-color: rgba(90, 140, 255, 0.45);
+  color: #a9c0ff;
+}
+
+.badge.rag {
+  border-color: rgba(62, 207, 142, 0.45);
+  color: var(--accent);
+}
+
+.badge.tool {
+  border-color: rgba(255, 186, 92, 0.45);
+  color: #ffc878;
+}
+
+.badge-note {
+  width: 100%;
+  margin: 0.15rem 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
 .thread-list {
   flex: 1;
   overflow-y: auto;

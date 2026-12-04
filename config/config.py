@@ -20,6 +20,11 @@ class Settings(BaseSettings):
         description="OpenAI chat model",
         validation_alias=AliasChoices("OPENAI_MODEL", "OPEN_API_MODEL"),
     )
+    # Chat models (gpt-4o-mini) are NOT valid embedding models.
+    OPENAI_EMBEDDING_MODEL: str = Field(
+        default="text-embedding-3-small",
+        description="OpenAI embedding model used for RAG",
+    )
     TAVILY_API_KEY: str = Field(..., description="Tavily API key")
     PINECONE_API_KEY: str = Field(..., description="Pinecone API key")
     PINECONE_INDEX_NAME: str = Field(..., description="Pinecone index name")
@@ -29,6 +34,9 @@ class Settings(BaseSettings):
         object.__setattr__(self, "OPENAI_API_KEY", self.OPENAI_API_KEY.strip())
         object.__setattr__(self, "TAVILY_API_KEY", self.TAVILY_API_KEY.strip())
         object.__setattr__(self, "OPENAI_MODEL", self.OPENAI_MODEL.strip())
+        object.__setattr__(
+            self, "OPENAI_EMBEDDING_MODEL", self.OPENAI_EMBEDDING_MODEL.strip()
+        )
         object.__setattr__(self, "PINECONE_API_KEY", self.PINECONE_API_KEY.strip())
         object.__setattr__(self, "PINECONE_INDEX_NAME", self.PINECONE_INDEX_NAME.strip())
         object.__setattr__(self, "DATABASE_URL", self.DATABASE_URL.strip())

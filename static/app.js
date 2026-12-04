@@ -6,6 +6,8 @@ const input = document.getElementById("messageInput");
 const sendBtn = document.getElementById("sendBtn");
 const threadLabel = document.getElementById("threadLabel");
 const newThreadBtn = document.getElementById("newThreadBtn");
+const feedKnowledgeBtn = document.getElementById("feedKnowledgeBtn");
+const knowledgeStatus = document.getElementById("knowledgeStatus");
 const threadList = document.getElementById("threadList");
 const sidebar = document.getElementById("sidebar");
 const openSidebarBtn = document.getElementById("openSidebarBtn");
@@ -36,7 +38,7 @@ function clearTranscript(emptyCopy) {
   empty.id = "emptyState";
   empty.innerHTML =
     emptyCopy ||
-    "<h2>Start a conversation</h2><p>Messages stay on this thread via the agent checkpointer.</p>";
+    "<h2>Start a conversation</h2><p>Ask casually, about knowledge, or recent news. Badges show LLM / RAG / tools.</p>";
   transcript.appendChild(empty);
 }
 
@@ -44,7 +46,48 @@ function removeEmpty() {
   document.getElementById("emptyState")?.remove();
 }
 
-function appendMessage(role, text, { animate = true } = {}) {
+function prettyToolName(name) {
+  if (name === "knowledge_search") return "knowledge";
+  if (name === "tavily_search_tool") return "tavily / news";
+  return name;
+}
+
+function buildSourcesEl(sources) {
+  if (!sources) return null;
+  const wrap = document.createElement("div");
+  wrap.className = "sources";
+
+  if (sources.llm !== false) {
+    const b = document.createElement("span");
+    b.className = "badge llm";
+    b.textContent = "LLM";
+    wrap.appendChild(b);
+  }
+  if (sources.rag) {
+    const b = document.createElement("span");
+    b.className = "badge rag";
+    b.textContent = "RAG";
+    wrap.appendChild(b);
+  }
+  for (const tool of sources.tools || []) {
+    if (tool === "knowledge_search") continue; // shown as RAG
+    const b = document.createElement("span");
+    b.className = "badge tool";
+    b.textContent = prettyToolName(tool);
+    wrap.appendChild(b);
+  }
+
+  if (sources.rag_titles?.length) {
+    const note = document.createElement("p");
+    note.className = "badge-note";
+    note.textContent = `Knowledge: ${sources.rag_titles.slice(0, 3).join(" · ")}`;
+    wrap.appendChild(note);
+  }
+
+  return wrap.childNodes.length ? wrap : null;
+}
+
+function appendMessage(role, text, { animate = true, sources = null } = {}) {
   removeEmpty();
   const row = document.createElement("div");
   row.className = `row ${role}`;
@@ -56,6 +99,10 @@ function appendMessage(role, text, { animate = true } = {}) {
   who.textContent = role === "user" ? "You" : role === "error" ? "Error" : "Agent";
   bubble.appendChild(who);
   bubble.appendChild(document.createTextNode(text));
+  if (role === "agent" && sources) {
+    const src = buildSourcesEl(sources);
+    if (src) bubble.appendChild(src);
+  }
   row.appendChild(bubble);
   transcript.appendChild(row);
   transcript.scrollTop = transcript.scrollHeight;
@@ -70,7 +117,10 @@ function renderMessages(messages) {
   }
   for (const msg of messages) {
     if (msg.role === "user" || msg.role === "agent") {
-      appendMessage(msg.role, msg.content, { animate: false });
+      appendMessage(msg.role, msg.content, {
+        animate: false,
+        sources: msg.sources || null,
+      });
     }
   }
 }
@@ -183,6 +233,39 @@ function closeMobileSidebar() {
   sidebarBackdrop.hidden = true;
 }
 
+async function feedKnowledge() {
+  if (busy) return;
+  busy = true;
+  feedKnowledgeBtn.disabled = true;
+  knowledgeStatus.textContent = "Knowledge: feeding…";
+
+  try {
+    const res = await fetch("/agent/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file_path: "__default_knowledge__",
+        title: "RAG Knowledge",
+      }),
+    });
+    const data = await res.json();
+    const count = (data.ingest_ids || []).length;
+    if (!res.ok || String(data.response || "").startsWith("Error")) {
+      knowledgeStatus.textContent = `Knowledge: failed — ${data.response || "error"}`;
+    } else {
+      knowledgeStatus.textContent = `Knowledge: fed (${count} chunks)`;
+      appendMessage("agent", data.response || "Knowledge fed.", {
+        sources: { llm: false, rag: true, tools: [], rag_titles: ["RAG Knowledge"] },
+      });
+    }
+  } catch (err) {
+    knowledgeStatus.textContent = `Knowledge: failed — ${err?.message || "network"}`;
+  } finally {
+    busy = false;
+    feedKnowledgeBtn.disabled = false;
+  }
+}
+
 async function sendMessage(message) {
   if (busy || !message.trim()) return;
   busy = true;
@@ -210,7 +293,9 @@ async function sendMessage(message) {
       appendMessage("error", data.detail || data.response || "Request failed");
     } else {
       setThread(data.thread_id);
-      appendMessage("agent", data.response || "(empty response)");
+      appendMessage("agent", data.response || "(empty response)", {
+        sources: data.sources || { llm: true, rag: false, tools: [] },
+      });
     }
   } catch (err) {
     hideTyping();
@@ -243,6 +328,7 @@ newThreadBtn.addEventListener("click", () => {
   input.focus();
 });
 
+feedKnowledgeBtn?.addEventListener("click", feedKnowledge);
 openSidebarBtn?.addEventListener("click", openMobileSidebar);
 sidebarBackdrop?.addEventListener("click", closeMobileSidebar);
 
