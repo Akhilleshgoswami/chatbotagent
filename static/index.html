@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AgentOps</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <div class="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-head">
+          <p class="brand">AgentOps</p>
+          <button type="button" class="ghost" id="newThreadBtn">New</button>
+        </div>
+        <p class="sidebar-label">Threads</p>
+        <div class="thread-list" id="threadList"></div>
+      </aside>
+
+      <div class="shell">
+        <header class="top">
+          <div class="brand-block">
+            <button type="button" class="ghost mobile-only" id="openSidebarBtn">
+              Threads
+            </button>
+            <p class="tagline">Threaded agent chat</p>
+          </div>
+          <div class="meta">
+            <span class="pill" id="threadLabel">new thread</span>
+          </div>
+        </header>
+
+        <main class="stage" id="transcript" aria-live="polite"></main>
+
+        <footer class="composer">
+          <form id="chatForm">
+            <label class="sr-only" for="messageInput">Message</label>
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="Ask the agent…"
+              autocomplete="off"
+            ></textarea>
+            <button type="submit" id="sendBtn">Send</button>
+          </form>
+          <p class="hint">Enter to send · Shift+Enter for a new line</p>
+        </footer>
+      </div>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
